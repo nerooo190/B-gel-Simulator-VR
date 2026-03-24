@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔥 Bügel Simulator VR 🔥</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  overflow: hidden;
+  background: #1a1a2e;
+  font-family: 'Segoe UI', sans-serif;
+  width: 100vw;
+  height: 100vh;
+  color: white;
+}
+#game-container {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+canvas { display: block; width: 100%; height: 100%; }
+
+#ui-overlay {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 10;
+}
+
+#hud {
+  position: absolute;
+  top: 10px; left: 10px; right: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+#score-panel {
+  background: rgba(0,0,0,0.7);
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 2px solid #ff6b35;
+}
+#score-panel h2 { font-size: 14px; color: #ff6b35; }
+#score-panel .score { font-size: 28px; font-weight: bold; }
+
+#timer-panel {
+  background: rgba(0,0,0,0.7);
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 2px solid #ffd700;
+  text-align: center;
+}
+#timer-panel .time { font-size: 28px; font-weight: bold; color: #ffd700; }
+
+#temp-panel {
+  background: rgba(0,0,0,0.7);
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 2px solid #ff4444;
+}
+#temp-bar {
+  width: 120px; height: 12px;
+  background: #333;
+  border-radius: 6px;
+  margin-top: 5px;
+  overflow: hidden;
+}
+#temp-fill {
+  height: 100%;
+  width: 70%;
+  background: linear-gradient(90deg, #00ff00, #ffff00, #ff0000);
+  border-radius: 6px;
+  transition: width 0.3s;
+}
+
+#combo-display {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 48px;
+  font-weight: bold;
+  color: #ffd700;
+  text-shadow: 0 0 20px rgba(255,215,0,0.8);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+#menu-screen {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  pointer-events: all;
+}
+
+#menu-screen h1 {
+  font-size: clamp(24px, 5vw, 56px);
+  margin-bottom: 5px;
+  text-shadow: 0 0 30px rgba(255,107,53,0.8);
+  color: #ff6b35;
+}
+#menu-screen .subtitle {
+  font-size: clamp(12px, 2vw, 18px);
+  color: #aaa;
+  margin-bottom: 30px;
+}
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  max-width: 800px;
+  width: 90%;
+  margin-bottom: 20px;
+}
+
+.mode-btn {
+  background: rgba(255,255,255,0.05);
+  border: 2px solid rgba(255,107,53,0.3);
+  border-radius: 12px;
+  padding: 15px;
+  color: white;
+  cursor: pointer;
+  transition: all 0.3s;
+  pointer-events: all;
+  text-align: center;
+}
+.mode-btn:hover {
+  background: rgba(255,107,53,0.2);
+  border-color: #ff6b35;
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(255,107,53,0.3);
+}
+.mode-btn .icon { font-size: 36px; margin-bottom: 8px; }
+.mode-btn .name { font-size: 16px; font-weight: bold; }
+.mode-btn .desc { font-size: 11px; color: #aaa; margin-top: 4px; }
+
+#vr-btn {
+  margin-top: 10px;
+  padding: 12px 30px;
+  background: linear-gradient(135deg, #6c3ce0, #a855f7);
+  border: none;
+  border-radius: 25px;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+  pointer-events: all;
+  transition: all 0.3s;
+}
+#vr-btn:hover { transform: scale(1.05); box-shadow: 0 5px 20px rgba(168,85,247,0.5); }
+
+#crosshair {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px; height: 30px;
+  border: 2px solid rgba(255,255,255,0.5);
+  border-radius: 50%;
+  pointer-events: none;
+}
+#crosshair::before, #crosshair::after {
+  content: '';
+  position: absolute;
+  background: rgba(255,255,255,0.5);
+}
+#crosshair::before {
+  width: 2px; height: 10px;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+}
+#crosshair::after {
+  width: 10px; height: 2px;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+#steam-overlay {
+  position: absolute;
+  bottom: 20px; left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 15px;
+  pointer-events: none;
+}
+.steam-particle {
+  font-size: 24px;
+  animation: steamRise 2s ease-out infinite;
+  opacity: 0;
+}
+@keyframes steamRise {
+  0% { opacity: 0.8; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-60px) scale(1.5); }
+}
+
+#progress-bar {
+  position: absolute;
+  bottom: 10px; left: 50%;
+  transform: translateX(-50%);
+  width: 60%;
+  max-width: 400px;
+  height: 8px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 4px;
+  overflow: hidden;
+}
+#progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ff6b35, #ffd700);
+  border-radius: 4px;
+  transition: width 0.5s;
+}
+
+#game-over {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(0,0,0,0.85);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  pointer-events: all;
+}
+#game-over h1 { font-size: 42px; color: #ffd700; margin-bottom: 10px; }
+#game-over .final-score { font-size: 64px; font-weight: bold; }
+#game-over .stats { color: #aaa; margin: 15px 0; }
+.restart-btn {
+  padding: 12px 30px;
+  background: #ff6b35;
+  border: none;
+  border-radius: 25px;
+  color: white;
+  font-size: 18px;
+  cursor: pointer;
+  margin-top: 15px;
+  pointer-events: all;
+}
+.restart-btn:hover { background: #ff8c5a; }
+
+#haptic-indicator {
+  position: absolute;
+  bottom: 60px; right: 20px;
+  background: rgba(0,0,0,0.7);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+#instructions {
+  position: absolute;
+  bottom: 30px; left: 10px;
+  font-size: 11px;
+  color: rgba(255,255,255,0.5);
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+<div id="game-container">
+  <div id="ui-overlay">
+    <div id="hud" style="display:none;">
+      <div id="score-panel">
+        <h2>⭐ PUNKTE</h2>
+        <div class="score" id="score">0</div>
+        <div style="font-size:11px;color:#aaa;" id="mode-label">Modus</div>
+      </div>
+      <div id="timer-panel">
+        <div style="font-size:11px;color:#aaa;">⏱️ ZEIT</div>
+        <div class="time" id="timer">60</div>
+      </div>
+      <div id="temp-panel">
+        <div style="font-size:12px;">🌡️ Temperatur</div>
+        <div id="temp-bar"><div id="temp-fill"></div></div>
+        <div style="font-size:11px;color:#aaa;margin-top:3px;" id="temp-label">180°C</div>
+      </div>
+    </div>
+    <div id="combo-display"></div>
+    <div id="crosshair" style="display:none;"></div>
+    <div id="steam-overlay"></div>
+    <div id="progress-bar" style="display:none;"><div id="progress-fill"></div></div>
+    <div id="haptic-indicator">📳 Haptic Feedback</div>
+    <div id="instructions" style="display:none;">WASD/Pfeile: Bewegen | Maus: Schauen | Klick: Bügeln | Q/E: Temp | Space: Dampf</div>
+  </div>
+
+  <div id="menu-screen">
+    <h1>🔥 BÜGEL SIMULATOR 3D 🔥</h1>
+    <div class="subtitle">Realistisches Bügel-Erlebnis mit VR-Support</div>
+    <div class="mode-grid">
+      <div class="mode-btn" onclick="startGame('classic')">
+        <div class="icon">👔</div>
+        <div class="name">Klassisch</div>
+        <div class="desc">Bügle alle Kleidungsstücke in 90 Sekunden</div>
+      </div>
+      <div class="mode-btn" onclick="startGame('precision')">
+        <div class="icon">🎯</div>
+        <div class="name">Präzision</div>
+        <div class="desc">Treffe die Falten-Ziele genau</div>
+      </div>
+      <div class="mode-btn" onclick="startGame('speed')">
+        <div class="icon">⚡</div>
+        <div class="name">Speed Run</div>
+        <div class="desc">So schnell wie möglich 10 Teile bügeln</div>
+      </div>
+      <div class="mode-btn" onclick="startGame('zen')">
+        <div class="icon">🧘</div>
+        <div class="name">Zen Modus</div>
+        <div class="desc">Entspanntes Bügeln ohne Zeitdruck</div>
+      </div>
+      <div class="mode-btn" onclick="startGame('extreme')">
+        <div class="icon">🔥</div>
+        <div class="name">Extrem</div>
+        <div class="desc">Verbrenne nichts! Temperatur-Challenge</div>
+      </div>
+      <div class="mode-btn" onclick="startGame('multiplier')">
+        <div class="icon">✨</div>
+        <div class="name">Combo-Meister</div>
+        <div class="desc">Baue Combos für Maximalpunkte</div>
+      </div>
+    </div>
+    <button id="vr-btn" onclick="enterVR()">🥽 VR Modus starten (Meta Quest 3)</button>
+  </div>
+
+  <div id="game-over">
+    <h1>🏆 Ergebnis</h1>
+    <div class="final-score" id="final-score">0</div>
+    <div class="stats" id="final-stats"></div>
+    <button class="restart-btn" onclick="backToMenu()">🔙 Zurück zum Menü</button>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ===== AUDIO ENGINE (Web Audio API synthesis) =====
+class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+  }
+  init() {
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.enabled = true;
+    } catch(e) { this.enabled = false; }
+  }
+  ensure() {
+    if (!this.ctx) this.init();
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  }
+  playSteam() {
+    if (!this.enabled) return;
+    const ctx = this.ctx;
+    const duration = 0.5;
+    const bufferSize = ctx.sampleRate * duration;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3)) * 0.15;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 3000;
+    src.connect(filter);
+    filter.connect(ctx.destination);
+    src.start();
+  }
+  playIron() {
+    if (!this.enabled) return;
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 120;
+    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.3);
+  }
+  playSuccess() {
+    if (!this.enabled) return;
+    const ctx = this.ctx;
+    [523, 659, 784].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.1, ctx.currentTime + i * 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.12 + 0.3);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.12);
+      osc.stop(ctx.currentTime + i * 0.12 + 0.3);
+    });
+  }
+  playBurn() {
+    if (!this.enabled) return;
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 200;
+    osc.frequency.linearRampToValueAtTime(80, ctx.currentTime + 0.5);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.5);
+  }
+  playCombo() {
+    if (!this.enabled) return;
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.2);
+  }
+  playSlide() {
+    if (!this.enabled) return;
+    const ctx = this.ctx;
+    const dur = 0.15;
+    const bufSize = ctx.sampleRate * dur;
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.03 * Math.exp(-i / (bufSize * 0.5));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 800;
+    src.connect(filter);
+    filter.connect(ctx.destination);
+    src.start();
+  }
+}
+
+const audio = new AudioEngine();
+
+// ===== GAME STATE =====
+let scene, camera, renderer, clock;
+let iron, ironBody, ironHandle, ironPlate;
+let ironingBoard, currentCloth;
+let gameMode = 'classic';
+let score = 0, timeLeft = 90, combo = 0, maxCombo = 0;
+let temperature = 180, targetTemp = 180;
+let isIroning = false, isSteaming = false;
+let gameActive = false, vrSession = null;
+let wrinkles = [], steamParticles = [];
+let clothesIroned = 0, totalClothes = 0;
+let ironProgress = 0;
+let mouseX = 0, mouseY = 0;
+let ironTargetX = 0, ironTargetZ = 0;
+let keys = {};
+let cameraAngle = 0, cameraPitch = 0.5;
+let clothMeshes = [];
+let wrinkleMeshes = [];
+let burnMarks = [];
+let particleSystem;
+let controllerGrip1, controllerGrip2;
+let vrControllers = [];
+
+// ===== INIT THREE.JS =====
+function initScene() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x2a1a3e);
+  scene.fog = new THREE.Fog(0x2a1a3e, 15, 30);
+
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 3, 4);
+  camera.lookAt(0, 1, 0);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.xr.enabled = true;
+  document.getElementById('game-container').insertBefore(renderer.domElement, document.getElementById('ui-overlay'));
+
+  clock = new THREE.Clock();
+
+  // Lights
+  const ambient = new THREE.AmbientLight(0x404060, 0.6);
+  scene.add(ambient);
+
+  const mainLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+  mainLight.position.set(5, 8, 5);
+  mainLight.castShadow = true;
+  mainLight.shadow.mapSize.set(1024, 1024);
+  mainLight.shadow.camera.near = 0.5;
+  mainLight.shadow.camera.far = 20;
+  mainLight.shadow.camera.left = -5;
+  mainLight.shadow.camera.right = 5;
+  mainLight.shadow.camera.top = 5;
+  mainLight.shadow.camera.bottom = -5;
+  scene.add(mainLight);
+
+  const fillLight = new THREE.PointLight(0xff6b35, 0.5, 10);
+  fillLight.position.set(-3, 4, 2);
+  scene.add(fillLight);
+
+  const rimLight = new THREE.PointLight(0x6c3ce0, 0.3, 10);
+  rimLight.position.set(3, 3, -2);
+  scene.add(rimLight);
+
+  // Floor
+  const floorGeo = new THREE.PlaneGeometry(20, 20);
+  const floorMat = new THREE.MeshStandardMaterial({
+    color: 0x3a2a1a,
+    roughness: 0.8,
+    metalness: 0.1
+  });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // Walls
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x4a3a5a, roughness: 0.9 });
+  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 8), wallMat);
+  backWall.position.set(0, 4, -5);
+  scene.add(backWall);
+
+  createIroningBoard();
+  createIron();
+  createParticleSystem();
+  createRoomDetails();
+}
+
+function createRoomDetails() {
+  // Shelf
+  const shelfGeo = new THREE.BoxGeometry(3, 0.1, 0.6);
+  const shelfMat = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+  const shelf = new THREE.Mesh(shelfGeo, shelfMat);
+  shelf.position.set(-3, 2.5, -4.5);
+  shelf.castShadow = true;
+  scene.add(shelf);
+
+  // Laundry basket representation
+  const basketGeo = new THREE.CylinderGeometry(0.4, 0.3, 0.6, 8);
+  const basketMat = new THREE.MeshStandardMaterial({ color: 0xD2B48C, roughness: 0.9 });
+  const basket = new THREE.Mesh(basketGeo, basketMat);
+  basket.position.set(3, 0.3, -2);
+  basket.castShadow = true;
+  scene.add(basket);
+
+  // Window light effect
+  const windowGeo = new THREE.PlaneGeometry(1.5, 2);
+  const windowMat = new THREE.MeshBasicMaterial({ color: 0x88ccff, transparent: true, opacity: 0.3 });
+  const windowMesh = new THREE.Mesh(windowGeo, windowMat);
+  windowMesh.position.set(4, 3, -4.9);
+  scene.add(windowMesh);
+}
+
+function createIroningBoard() {
+  const boardGroup = new THREE.Group();
+
+  // Board top
+  const boardGeo = new THREE.BoxGeometry(2.5, 0.08, 0.8);
+  const boardMat = new THREE.MeshStandardMaterial({
+    color: 0xccccdd,
+    roughness: 0.6,
+    metalness: 0.1
+  });
+  const board = new THREE.Mesh(boardGeo, boardMat);
+  board.receiveShadow = true;
+  board.castShadow = true;
+  boardGroup.add(board);
+
+  // Board padding
+  const padGeo = new THREE.BoxGeometry(2.4, 0.03, 0.7);
+  const padMat = new THREE.MeshStandardMaterial({ color: 0xeeeeff, roughness: 0.8 });
+  const pad = new THREE.Mesh(padGeo, padMat);
+  pad.position.y = 0.05;
+  pad.receiveShadow = true;
+  boardGroup.add(pad);
+
+  // Tapered nose
+  const noseGeo = new THREE.CylinderGeometry(0, 0.35, 0.08, 3);
+  const nose = new THREE.Mesh(noseGeo, boardMat);
+  nose.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+  nose.position.set(1.45, 0, 0);
+  boardGroup.add(nose);
+
+  // Legs
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x666666, metalness: 0.8, roughness: 0.3 });
+  const legGeo = new THREE.CylinderGeometry(0.02, 0.02, 1.2);
+  for (let i = 0; i < 4; i++) {
+    const leg = new THREE.Mesh(legGeo, legMat);
+    const xOff = (i < 2) ? -0.6 : 0.6;
+    const zOff = (i % 2 === 0) ? -0.3 : 0.3;
+    leg.position.set(xOff, -0.6, zOff);
+    leg.rotation.z = (i < 2 ? 0.1 : -0.1);
+    leg.castShadow = true;
+    boardGroup.add(leg);
+  }
+
+  // Cross brace
+  const braceGeo = new THREE.CylinderGeometry(0.015, 0.015, 1.4);
+  const brace = new THREE.Mesh(braceGeo, legMat);
+  brace.rotation.z = Math.PI / 2;
+  brace.position.set(0, -0.4, 0);
+  boardGroup.add(brace);
+
+  boardGroup.position.set(0, 1.2, 0);
+  scene.add(boardGroup);
+  ironingBoard = boardGroup;
+}
+
+function createIron() {
+  iron = new THREE.Group();
+
+  // Iron plate (soleplate)
+  const plateGeo = new THREE.BoxGeometry(0.35, 0.04, 0.18);
+  const plateMat = new THREE.MeshStandardMaterial({
+    color: 0xcccccc,
+    metalness: 0.9,
+    roughness: 0.2
+  });
+  ironPlate = new THREE.Mesh(plateGeo, plateMat);
+  ironPlate.castShadow = true;
+  iron.add(ironPlate);
+
+  // Iron body
+  const bodyGeo = new THREE.BoxGeometry(0.3, 0.12, 0.16);
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0x2244aa,
+    roughness: 0.4,
+    metalness: 0.3
+  });
+  ironBody = new THREE.Mesh(bodyGeo, bodyMat);
+  ironBody.position.y = 0.08;
+  ironBody.castShadow = true;
+  iron.add(ironBody);
+
+  // Tapered front
+  const frontGeo = new THREE.ConeGeometry(0.09, 0.15, 4);
+  const frontMat = new THREE.MeshStandardMaterial({ color: 0x2244aa, roughness: 0.4, metalness: 0.3 });
+  const front = new THREE.Mesh(frontGeo, frontMat);
+  front.rotation.z = -Math.PI / 2;
+  front.position.set(0.2, 0.06, 0);
+  iron.add(front);
+
+  // Handle
+  const handleGeo = new THREE.TorusGeometry(0.08, 0.02, 8, 16, Math.PI);
+  const handleMat = new THREE.MeshStandardMaterial({
+    color: 0x333333,
+    roughness: 0.6
+  });
+  ironHandle = new THREE.Mesh(handleGeo, handleMat);
+  ironHandle.position.set(0, 0.18, 0);
+  ironHandle.rotation.y = Math.PI / 2;
+  ironHandle.castShadow = true;
+  iron.add(ironHandle);
+
+  // Steam vents (indicators)
+  const ventGeo = new THREE.CircleGeometry(0.008, 6);
+  const ventMat = new THREE.MeshBasicMaterial({ color: 0x666666 });
+  for (let i = 0; i < 6; i++) {
+    const vent = new THREE.Mesh(ventGeo, ventMat);
+    vent.rotation.x = -Math.PI / 2;
+    vent.position.set(-0.1 + i * 0.04, -0.02, 0);
+    iron.add(vent);
+  }
+
+  // Temperature indicator light
+  const lightGeo = new THREE.SphereGeometry(0.015, 8, 8);
+  const lightMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+  const indicator = new THREE.Mesh(lightGeo, lightMat);
+  indicator.position.set(0, 0.15, 0.06);
+  indicator.name = 'tempLight';
+  iron.add(indicator);
+
+  // Iron glow light
+  const ironGlow = new THREE.PointLight(0xff6633, 0, 2);
+  ironGlow.position.set(0, -0.05, 0);
+  ironGlow.name = 'ironGlow';
+  iron.add(ironGlow);
+
+  iron.position.set(0, 1.35, 0);
+  scene.add(iron);
+}
+
+function createParticleSystem() {
+  const particleCount = 200;
+  const geo = new THREE.BufferGeometry();
+  const positions = new Float32Array(particleCount * 3);
+  const sizes = new Float32Array(particleCount);
+  const alphas = new Float32Array(particleCount);
+
+  for (let i = 0; i < particleCount; i++) {
+    positions[i * 3] = 0;
+    positions[i * 3 + 1] = -10;
+    positions[i * 3 + 2] = 0;
+    sizes[i] = Math.random() * 0.1 + 0.02;
+    alphas[i] = 0;
+  }
+
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+  geo.setAttribute('alpha', new THREE.BufferAttribute(alphas, 1));
+
+  const mat = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size: 0.08,
+    transparent: true,
+    opacity: 0.4,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true
+  });
+
+  particleSystem = new THREE.Points(geo, mat);
+  scene.add(particleSystem);
+  steamParticles = [];
+  for (let i = 0; i < particleCount; i++) {
+    steamParticles.push({ active: false, life: 0, maxLife: 0, vx: 0, vy: 0, vz: 0 });
+  }
+}
+
+function spawnSteamParticle(x, y, z) {
+  for (let i = 0; i < steamParticles.length; i++) {
+    if (!steamParticles[i].active) {
+      const pos = particleSystem.geometry.attributes.position;
+      pos.setXYZ(i, x, y, z);
+      steamParticles[i].active = true;
+      steamParticles[i].life = 0;
+      steamParticles[i].maxLife = 1 + Math.random() * 1.5;
+      steamParticles[i].vx = (Math.random() - 0.5) * 0.3;
+      steamParticles[i].vy = 0.5 + Math.random() * 0.5;
+      steamParticles[i].vz = (Math.random() - 0.5) * 0.3;
+      pos.needsUpdate = true;
+      return;
+    }
+  }
+}
+
+function updateParticles(dt) {
+  const pos = particleSystem.geometry.attributes.position;
+  for (let i = 0; i < steamParticles.length; i++) {
+    const p = steamParticles[i];
+    if (p.active) {
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        p.active = false;
+        pos.setXYZ(i, 0, -10, 0);
+      } else {
+        const cx = pos.getX(i) + p.vx * dt;
+        const cy = pos.getY(i) + p.vy * dt;
+        const cz = pos.getZ(i) + p.vz * dt;
+        pos.setXYZ(i, cx, cy, cz);
+        p.vy *= 0.98;
+      }
+    }
+  }
+  pos.needsUpdate = true;
+}
+
+// ===== CLOTH GENERATION =====
+function createCloth(type) {
+  // Remove old cloth
+  clothMeshes.forEach(m => scene.remove(m));
+  clothMeshes = [];
+  wrinkleMeshes.forEach(m => scene.remove(m));
+  wrinkleMeshes = [];
+  wrinkles = [];
+  burnMarks.forEach(m => scene.remove(m));
+  burnMarks = [];
+
+  const clothGroup = new THREE.Group();
+
+  let clothColor, clothWidth, clothHeight, name;
+  switch(type) {
+    case 'shirt':
+      clothColor = 0x4488ff; clothWidth = 1.4; clothHeight = 0.5; name = '👔 Hemd'; break;
+    case 'pants':
+      clothColor = 0x334455; clothWidth = 1.6; clothHeight = 0.4; name = '👖 Hose'; break;
+    case 'dress':
+      clothColor = 0xff4488; clothWidth = 1.2; clothHeight = 0.55; name = '👗 Kleid'; break;
+    case 'napkin':
+      clothColor = 0xeeddcc; clothWidth = 0.8; clothHeight = 0.6; name = '🧻 Serviette'; break;
+    case 'tablecloth':
+      clothColor = 0xcc4444; clothWidth = 1.8; clothHeight = 0.6; name = '🍽️ Tischdecke'; break;
+    default:
+      clothColor = 0x88aa66; clothWidth = 1.2; clothHeight = 0.5; name = '🧥 Stoff'; break;
+  }
+
+  // Main cloth mesh with subdivision for wrinkle deformation
+  const segW = 30, segH = 15;
+  const clothGeo = new THREE.PlaneGeometry(clothWidth, clothHeight, segW, segH);
+  const clothMat = new THREE.MeshStandardMaterial({
+    color: clothColor,
+    roughness: 0.8,
+    metalness: 0.0,
+    side: THREE.DoubleSide
+  });
+
+  // Add wrinkle displacement
+  const posArr = clothGeo.attributes.position;
+  const wrinkleData = [];
+  const numWrinkles = 5 + Math.floor(Math.random() * 8);
+
+  for (let w = 0; w < numWrinkles; w++) {
+    const wx = (Math.random() - 0.5) * clothWidth * 0.8;
+    const wz = (Math.random() - 0.5) * clothHeight * 0.8;
+    const wRadius = 0.05 + Math.random() * 0.15;
+    const wHeight = 0.01 + Math.random() * 0.03;
+    const wAngle = Math.random() * Math.PI;
+    wrinkleData.push({ x: wx, z: wz, radius: wRadius, height: wHeight, angle: wAngle, smoothed: 0 });
+  }
+
+  // Displace vertices for wrinkles
+  for (let i = 0; i < posArr.count; i++) {
+    let px = posArr.getX(i);
+    let py = posArr.getY(i);
+    let displacement = 0;
+    for (const w of wrinkleData) {
+      const dx = px - w.x;
+      const dy = py - w.z;
+      const rotX = dx * Math.cos(w.angle) + dy * Math.sin(w.angle);
+      const dist = Math.abs(rotX);
+      if (dist < w.radius) {
+        displacement += w.height * Math.cos((dist / w.radius) * Math.PI * 0.5);
+      }
+    }
+    posArr.setZ(i, displacement);
+  }
+  clothGeo.computeVertexNormals();
+
+  const clothMesh = new THREE.Mesh(clothGeo, clothMat);
+  clothMesh.rotation.x = -Math.PI / 2;
+  clothMesh.position.set(0, 1.3, 0);
+  clothMesh.receiveShadow = true;
+  clothMesh.castShadow = true;
+  scene.add(clothMesh);
+  clothMeshes.push(clothMesh);
+
+  // Create wrinkle target indicators
+  for (const w of wrinkleData) {
+    const targetGeo = new THREE.RingGeometry(0.02, 0.05 + w.radius * 0.3, 12);
+    const targetMat = new THREE.MeshBasicMaterial({
+      color: 0xffaa00,
+      transparent: true,
+      opacity: 0.6,
+      side: THREE.DoubleSide
+    });
+    const targetMesh = new THREE.Mesh(targetGeo, targetMat);
+    targetMesh.rotation.x = -Math.PI / 2;
+    targetMesh.position.set(w.x, 1.32, w.z);
+    scene.add(targetMesh);
+    wrinkleMeshes.push(targetMesh);
+
+    wrinkles.push({
+      x: w.x, z: w.z,
+      radius: w.radius + 0.1,
+      height: w.height,
+      progress: 0,
+      mesh: targetMesh,
+      clothMesh: clothMesh,
+      data: w
+    });
+  }
+
+  currentCloth = { type, name, wrinkleData, clothMesh, totalWrinkles: numWrinkles };
+  ironProgress = 0;
+  document.getElementById('progress-fill').style.width = '0%';
+
+  return currentCloth;
+}
+
+// ===== IRON PHYSICS =====
+function updateIronPhysics(dt) {
+  if (!gameActive) return;
+
+  // Temperature physics
+  const tempDiff = targetTemp - temperature;
+  temperature += tempDiff * dt * 2;
+
+  // Update temp display
+  const tempPercent = Math.min(100, (temperature / 230) * 100);
+  document.getElementById('temp-fill').style.width = tempPercent + '%';
+  document.getElementById('temp-label').textContent = Math.round(temperature) + '°C';
+
+  // Iron glow based on temperature
+  const glow = iron.getObjectByName('ironGlow');
+  if (glow) {
+    glow.intensity = Math.max(0, (temperature - 100) / 130) * 0.5;
+  }
+  const tLight = iron.getObjectByName('tempLight');
+  if (tLight) {
+    const r = temperature > 150 ? 1 : 0.3;
+    const g = temperature > 200 ? 0 : temperature > 150 ? 0.5 : 1;
+    tLight.material.color.setRGB(r, g, 0);
+  }
+
+  // Iron movement (non-VR)
+  if (!vrSession) {
+    const ironSpeed = 3;
+    const lerpFactor = 8;
+
+    if (keys['a'] || keys['arrowleft']) ironTargetX -= ironSpeed * dt;
+    if (keys['d'] || keys['arrowright']) ironTargetX += ironSpeed * dt;
+    if (keys['w'] || keys['arrowup']) ironTargetZ -= ironSpeed * dt;
+    if (keys['s'] || keys['arrowdown']) ironTargetZ += ironSpeed * dt;
+
+    // Clamp to board
+    ironTargetX = Math.max(-1.1, Math.min(1.1, ironTargetX));
+    ironTargetZ = Math.max(-0.35, Math.min(0.35, ironTargetZ));
+
+    iron.position.x += (ironTargetX - iron.position.x) * lerpFactor * dt;
+    iron.position.z += (ironTargetZ - iron.position.z) * lerpFactor * dt;
+
+    // Subtle iron tilt based on movement
+    const dx = ironTargetX - iron.position.x;
+    const dz = ironTargetZ - iron.position.z;
+    iron.rotation.z = -dx * 2;
+    iron.rotation.x = dz * 2;
+  }
+
+  // Ironing logic
+  if (isIroning && wrinkles.length > 0) {
+    let hitAny = false;
+    for (const w of wrinkles) {
+      if (w.progress >= 1) continue;
+      const dist = Math.sqrt(
+        Math.pow(iron.position.x - w.x, 2) +
+        Math.pow(iron.position.z - w.z, 2)
+      );
+      if (dist < w.radius + 0.15) {
+        hitAny = true;
+        // Ironing effectiveness based on temperature
+        let effectiveness = 0;
+        if (temperature >= 120 && temperature <= 220) {
+          effectiveness = 1 - Math.abs(temperature - 170) / 100;
+          effectiveness = Math.max(0.2, effectiveness);
+        }
+
+        // Check for burning
+        if (temperature > 210 && gameMode === 'extreme') {
+          effectiveness *= 0.3;
+          // Add burn mark
+          if (Math.random() < 0.02) {
+            addBurnMark(iron.position.x, iron.position.z);
+            audio.playBurn();
+            score = Math.max(0, score - 50);
+            showCombo('🔥 VERBRANNT! -50');
+          }
+        }
+
+        w.progress = Math.min(1, w.progress + effectiveness * dt * 0.8);
+
+        // Visual: fade out wrinkle indicator
+        if (w.mesh) {
+          w.mesh.material.opacity = 0.6 * (1 - w.progress);
+          w.mesh.scale.setScalar(1 - w.progress * 0.5);
+        }
+
+        // Flatten cloth vertices
+        if (w.clothMesh && w.data) {
+          const posArr = w.clothMesh.geometry.attributes.position;
+          for (let i = 0; i < posArr.count; i++) {
+            const px = posArr.getX(i);
+            const py = posArr.getY(i);
+            const pz = posArr.getZ(i);
+            const dx2 = px - w.data.x;
+            const dy2 = py - w.data.z;
+            const rotX = dx2 * Math.cos(w.data.angle) + dy2 * Math.sin(w.data.angle);
+            const dDist = Math.abs(rotX);
+            if (dDist < w.data.radius && Math.abs(pz) > 0.001) {
+              posArr.setZ(i, pz * (1 - effectiveness * dt * 0.8));
+            }
+          }
+          posArr.needsUpdate = true;
+          w.clothMesh.geometry.computeVertexNormals();
+        }
+
+        // Score when wrinkle complete
+        if (w.progress >= 1) {
+          const points = gameMode === 'precision' ? 200 : 100;
+          const comboMult = gameMode === 'multiplier' ? (combo + 1) : 1;
+          score += points * comboMult;
+          combo++;
+          maxCombo = Math.max(maxCombo, combo);
+          audio.playSuccess();
+          if (combo > 1) {
+            audio.playCombo();
+            showCombo(`${combo}x COMBO! +${points * comboMult}`);
+          }
+          triggerHaptic(0.5, 100);
+        }
+      }
+    }
+
+    if (hitAny) {
+      // Slide sound at intervals
+      if (Math.random() < 0.05) audio.playSlide();
+
+      // Steam while ironing
+      if (isSteaming && Math.random() < 0.3) {
+        spawnSteamParticle(
+          iron.position.x + (Math.random() - 0.5) * 0.2,
+          iron.position.y + 0.1,
+          iron.position.z + (Math.random() - 0.5) * 0.1
+        );
+      }
+    } else {
+      // Reset combo if not hitting wrinkles in combo mode
+      if (gameMode === 'multiplier') {
+        // small grace period handled by checking delta
+      }
+    }
+
+    // Update total progress
+    const totalProgress = wrinkles.reduce((sum, w) => sum + w.progress, 0) / wrinkles.length;
+    ironProgress = totalProgress;
+    document.getElementById('progress-fill').style.width = (totalProgress * 100) + '%';
+
+    // Check cloth complete
+    if (wrinkles.every(w => w.progress >= 1)) {
+      clothesIroned++;
+      const bonusTime = gameMode === 'speed' ? 0 : 10;
+      if (gameMode !== 'zen') timeLeft += bonusTime;
+
+      if (gameMode === 'speed' && clothesIroned >= 10) {
+        endGame();
+        return;
+      }
+
+      // Spawn new cloth
+      setTimeout(() => {
+        if (gameActive) {
+          const types = ['shirt', 'pants', 'dress', 'napkin', 'tablecloth', 'shirt'];
+          createCloth(types[Math.floor(Math.random() * types.length)]);
+        }
+      }, 500);
+    }
+  }
+
+  // Steam button
+  if (isSteaming) {
+    if (Math.random() < 0.2) {
+      spawnSteamParticle(
+        iron.position.x + (Math.random() - 0.5) * 0.15,
+        iron.position.y,
+        iron.position.z + (Math.random() - 0.5) * 0.1
+      );
+    }
+    if (Math.random() < 0.03) audio.playSteam();
+  }
+
+  // Update score display
+  document.getElementById('score').textContent = score;
+}
+
+function addBurnMark(x, z) {
+  const geo = new THREE.CircleGeometry(0.03 + Math.random() * 0.04, 8);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x331100,
+    transparent: true,
+    opacity: 0.7,
+    side: THREE.DoubleSide
+  });
+  const mark = new THREE.Mesh(geo, mat);
+  mark.rotation.x = -Math.PI / 2;
+  mark.position.set(x, 1.31, z);
+  scene.add(mark);
+  burnMarks.push(mark);
+}
+
+function showCombo(text) {
+  const el = document.getElementById('combo-display');
+  el.textContent = text;
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; }, 1500);
+}
+
+function triggerHaptic(intensity, duration) {
+  const el = document.getElementById('haptic-indicator');
+  el.style.opacity = '1';
+  el.textContent = `📳 Vibration: ${Math.round(intensity * 100)}%`;
+  setTimeout(() => { el.style.opacity = '0'; }, duration);
+
+  // VR haptics
+  if (vrSession && vrControllers.length > 0) {
+    for (const ctrl of vrControllers) {
+      if (ctrl.gamepad && ctrl.gamepad.hapticActuators && ctrl.gamepad.hapticActuators.length > 0) {
+        ctrl.gamepad.hapticActuators[0].pulse(intensity, duration);
+      }
+    }
+  }
+}
+
+// ===== GAME MODES =====
+window.startGame = function(mode) {
+  audio.ensure();
+  gameMode = mode;
+  score = 0;
+  combo = 0;
+  maxCombo = 0;
+  clothesIroned = 0;
+  isIroning = false;
+  isSteaming = false;
+  ironTargetX = 0;
+  ironTargetZ = 0;
+
+  switch(mode) {
+    case 'classic': timeLeft = 90; targetTemp = 180; break;
+    case 'precision': timeLeft = 120; targetTemp = 170; break;
+    case 'speed': timeLeft = 999; targetTemp = 200; break;
+    case 'zen': timeLeft = 999; targetTemp = 160; break;
+    case 'extreme': timeLeft = 60; targetTemp = 210; break;
+    case 'multiplier': timeLeft = 90; targetTemp = 180; break;
+  }
+
+  temperature = targetTemp;
+
+  const modeNames = {
+    classic: '👔 Klassisch',
+    precision: '🎯 Präzision',
+    speed: '⚡ Speed Run',
+    zen: '🧘 Zen',
+    extreme: '🔥 Extrem',
+    multiplier: '✨ Combo-Meister'
+  };
+  document.getElementById('mode-label').textContent = modeNames[mode];
+
+  document.getElementById('menu-screen').style.display = 'none';
+  document.getElementById('game-over').style.display = 'none';
+  document.getElementById('hud').style.display = 'flex';
+  document.getElementById('crosshair').style.display = 'block';
+  document.getElementById('progress-bar').style.display = 'block';
+  document.getElementById('instructions').style.display = 'block';
+
+  const types = ['shirt', 'pants', 'dress', 'napkin', 'tablecloth'];
+  createCloth(types[Math.floor(Math.random() * types.length)]);
+
+  gameActive = true;
+
+  // Lock pointer for mouse look
+  renderer.domElement.addEventListener('click', () => {
+    if (!vrSession && gameActive) {
+      renderer.domElement.requestPointerLock?.();
+    }
+  });
+};
+
+function endGame() {
+  gameActive = false;
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('crosshair').style.display = 'none';
+  document.getElementById('progress-bar').style.display = 'none';
+  document.getElementById('instructions').style.display = 'none';
+  document.getElementById('game-over').style.display = 'flex';
+  document.getElementById('final-score').textContent = score;
+  document.getElementById('final-stats').innerHTML =
+    `Kleidung gebügelt: ${clothesIroned} | Max Combo: ${maxCombo} | Modus: ${gameMode}`;
+  document.exitPointerLock?.();
+}
+
+window.backToMenu = function() {
+  document.getElementById('game-over').style.display = 'none';
+  document.getElementById('menu-screen').style.display = 'flex';
+  // Clean up cloth
+  clothMeshes.forEach(m => scene.remove(m));
+  clothMeshes = [];
+  wrinkleMeshes.forEach(m => scene.remove(m));
+  wrinkleMeshes = [];
+  burnMarks.forEach(m => scene.remove(m));
+  burnMarks = [];
+  wrinkles = [];
+};
+
+// ===== VR SUPPORT =====
+window.enterVR = async function() {
+  audio.ensure();
+  if (!navigator.xr) {
+    alert('WebXR nicht verfügbar. Bitte verwende einen VR-fähigen Browser (Meta Quest Browser).');
+    return;
+  }
+
+  try {
+    const supported = await navigator.xr.isSessionSupported('immersive-vr');
+    if (!supported) {
+      alert('Immersive VR wird auf diesem Gerät nicht unterstützt.');
+      return;
+    }
+
+    vrSession = await navigator.xr.requestSession('immersive-vr', {
+      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+    });
+
+    renderer.xr.setSession(vrSession);
+
+    // Setup controllers
+    const controller1 = renderer.xr.getController(0);
+    const controller2 = renderer.xr.getController(1);
+
+    controller1.addEventListener('selectstart', onVRSelectStart);
+    controller1.addEventListener('selectend', onVRSelectEnd);
+    controller1.addEventListener('squeezestart', onVRSqueezeStart);
+    controller1.addEventListener('squeezeend', onVRSqueezeEnd);
+    controller2.addEventListener('selectstart', onVRSelectStart);
+    controller2.addEventListener('selectend', onVRSelectEnd);
+
+    scene.add(controller1);
+    scene.add(controller2);
+
+    // Controller models
+    const ctrlGeo = new THREE.CylinderGeometry(0.01, 0.02, 0.15, 8);
+    const ctrlMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8 });
+    const ctrlMesh1 = new THREE.Mesh(ctrlGeo, ctrlMat);
+    ctrlMesh1.rotation.x = -Math.PI / 4;
+    controller1.add(ctrlMesh1);
+    const ctrlMesh2 = ctrlMesh1.clone();
+    controller2.add(ctrlMesh2);
+
+    vrControllers = [controller1, controller2];
+
+    vrSession.addEventListener('end', () => {
+      vrSession = null;
+      vrControllers = [];
+    });
+
+    // Auto-start classic mode in VR
+    window.startGame('classic');
+
+  } catch(e) {
+    console.error('VR Error:', e);
+    alert('Fehler beim Starten der VR-Session: ' + e.message);
+  }
+};
+
+function onVRSelectStart() {
+  isIroning = true;
+  audio.playIron();
+  triggerHaptic(0.3, 50);
+}
+function onVRSelectEnd() {
+  isIroning = false;
+}
+function onVRSqueezeStart() {
+  isSteaming = true;
+  audio.playSteam();
+  triggerHaptic(0.6, 100);
+}
+function onVRSqueezeEnd() {
+  isSteaming = false;
+}
+
+// ===== INPUT HANDLERS =====
+document.addEventListener('keydown', (e) => {
+  keys[e.key.toLowerCase()] = true;
+
+  if (e.key === 'q' && gameActive) {
+    targetTemp = Math.max(80, targetTemp - 10);
+    triggerHaptic(0.1, 30);
+  }
+  if (e.key === 'e' && gameActive) {
+    targetTemp = Math.min(230, targetTemp + 10);
+    triggerHaptic(0.1, 30);
+  }
+  if (e.key === ' ' && gameActive) {
+    isSteaming = true;
+    audio.playSteam();
+    triggerHaptic(0.4, 80);
+    e.preventDefault();
+  }
+});
+document.addEventListener('keyup', (e) => {
+  keys[e.key.toLowerCase()] = false;
+  if (e.key === ' ') isSteaming = false;
+});
+
+document.addEventListener('mousedown', (e) => {
+  if (gameActive && !vrSession) {
+    isIroning = true;
+    audio.playIron();
+    triggerHaptic(0.3, 50);
+  }
+  audio.ensure();
+});
+document.addEventListener('mouseup', () => {
+  isIroning = false;
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement && gameActive) {
+    cameraAngle -= e.movementX * 0.003;
+    cameraPitch = Math.max(0.2, Math.min(1.2, cameraPitch - e.movementY * 0.003));
+  }
+});
+
+// ===== UPDATE CAMERA =====
+function updateCamera() {
+  if (vrSession) return;
+  const radius = 4;
+  camera.position.x = Math.sin(cameraAngle) * radius;
+  camera.position.z = Math.cos(cameraAngle) * radius;
+  camera.position.y = 1 + cameraPitch * 3;
+  camera.lookAt(0, 1.2, 0);
+}
+
+// ===== VR IRON TRACKING =====
+function updateVRIron() {
+  if (!vrSession || vrControllers.length === 0) return;
+
+  // Use right controller (index 0 typically) for iron position
+  const ctrl = vrControllers[0];
+  if (ctrl) {
+    iron.position.copy(ctrl.position);
+    iron.quaternion.copy(ctrl.quaternion);
+
+    // Continuous haptic while ironing
+    if (isIroning) {
+      triggerHaptic(0.2, 16);
+    }
+  }
+}
+
+// ===== GAME TIMER =====
+let timerAccum = 0;
+function updateTimer(dt) {
+  if (!gameActive) return;
+  if (gameMode === 'zen') {
+    document.getElementById('timer').textContent = '∞';
+    return;
+  }
+  if (gameMode === 'speed') {
+    timerAccum += dt;
+    document.getElementById('timer').textContent = timerAccum.toFixed(1) + 's';
+    return;
+  }
+
+  timeLeft -= dt;
+  document.getElementById('timer').textContent = Math.max(0, Math.ceil(timeLeft));
+
+  if (timeLeft <= 0) {
+    endGame();
+  }
+}
+
+// ===== MAIN LOOP =====
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  updateCamera();
+  updateIronPhysics(dt);
+  updateParticles(dt);
+  updateTimer(dt);
+  updateVRIron();
+
+  // Iron bobbing animation
+  if (!vrSession && !isIroning) {
+    iron.position.y = 1.35 + Math.sin(Date.now() * 0.003) * 0.005;
+  } else if (isIroning && !vrSession) {
+    iron.position.y = 1.3;
+  }
+
+  renderer.render(scene, camera);
+}
+
+// ===== RESIZE =====
+function onResize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+window.addEventListener('resize', onResize);
+new ResizeObserver(onResize).observe(document.body);
+
+// ===== START =====
+initScene();
+renderer.setAnimationLoop(animate);
+</script>
+</body>
+</html>
